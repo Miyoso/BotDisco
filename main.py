@@ -1,45 +1,51 @@
 import discord
 from discord.ext import commands
 from discord.ui import Button, View, Modal, TextInput
+import os
 
 
-TOKEN = "TON_TOKEN_ICI"
-ID_ROLE_STAFF = 123456789012345678  # ID du rôle Staff
-ID_CAT_TICKETS = 123456789012345678 # ID  catégorie pour les tickets
-ID_CAT_CANDID = 123456789012345678  # ID de la catégorie pour les candidatures
+TOKEN = os.getenv("DISCORD_TOKEN") 
+
+ID_ROLE_STAFF = 1457568371552817318
+ID_SALON_SETUP = 1483214341988810952
+
+
+ID_CAT_TICKETS = 0  
+ID_CAT_CANDID = 0   
 
 intents = discord.Intents.default()
 intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-
+# --- FORMULAIRE DE CANDIDATURE ---
 class CandidatureModal(Modal, title="Formulaire de Candidature RP"):
-    nom_rp = TextInput(label="Nom RP", placeholder="Ex: Jean Masqué", min_length=3)
-    age = TextInput(label="Âge (IRL)", placeholder="Ex: 22", min_length=1, max_length=2)
-    motivation = TextInput(label="Tes motivations", style=discord.TextStyle.paragraph, placeholder="Pourquoi toi ?", min_length=20)
+    nom_rp = TextInput(label="Nom Prénom RP", placeholder="Ex: Jean Miller", min_length=3)
+    age = TextInput(label="Âge (IRL)", placeholder="Ex: 20", min_length=1, max_length=2)
+    experience = TextInput(label="Expérience RP", style=discord.TextStyle.paragraph, placeholder="Tes anciens serveurs...")
+    motivation = TextInput(label="Tes motivations", style=discord.TextStyle.paragraph, placeholder="Pourquoi rejoindre notre ville ?", min_length=20)
 
     async def on_submit(self, interaction: discord.Interaction):
         guild = interaction.guild
         category = guild.get_channel(ID_CAT_CANDID)
         
-        # Création du salon de candidature
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(read_messages=False),
             interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
             guild.get_role(ID_ROLE_STAFF): discord.PermissionOverwrite(read_messages=True)
         }
         
-        channel = await guild.create_text_channel(f"candid-{interaction.user.name}", category=category, overwrites=overwrites)
+        channel = await guild.create_text_channel(f"📝-{interaction.user.name}", category=category, overwrites=overwrites)
         
-        embed = discord.Embed(title="Nouvelle Candidature", color=discord.Color.green())
-        embed.add_field(name="Joueur", value=interaction.user.mention)
+        embed = discord.Embed(title="NOUVELLE CANDIDATURE", color=discord.Color.green())
+        embed.add_field(name="Candidat", value=interaction.user.mention)
         embed.add_field(name="Nom RP", value=self.nom_rp.value)
         embed.add_field(name="Âge", value=self.age.value)
+        embed.add_field(name="Expérience", value=self.experience.value, inline=False)
         embed.add_field(name="Motivations", value=self.motivation.value, inline=False)
         
         await channel.send(embed=embed)
-        await channel.send(f"Merci {interaction.user.mention}, ton dossier est entre les mains du staff.")
-        await interaction.response.send_message(f"Ta candidature a été créée : {channel.mention}", ephemeral=True)
+        await channel.send(f"Merci {interaction.user.mention}, le staff va étudier ton dossier.")
+        await interaction.response.send_message(f"Candidature créée : {channel.mention}", ephemeral=True)
 
 
 class PersistentView(View):
@@ -57,28 +63,31 @@ class PersistentView(View):
             guild.get_role(ID_ROLE_STAFF): discord.PermissionOverwrite(read_messages=True)
         }
         
-        channel = await guild.create_text_channel(f"ticket-{interaction.user.name}", category=category, overwrites=overwrites)
+        channel = await guild.create_text_channel(f"🎫-{interaction.user.name}", category=category, overwrites=overwrites)
         await interaction.response.send_message(f"Ticket ouvert : {channel.mention}", ephemeral=True)
-        await channel.send(f"Bienvenue {interaction.user.mention}, explique-nous ton problème.")
+        
+        embed = discord.Embed(title="Support Technique", description=f"Bonjour {interaction.user.mention},\nExpliquez votre problème ici. Un membre du staff arrive.", color=discord.Color.blue())
+        await channel.send(embed=embed)
 
-    @discord.ui.button(label="Déposer Candidature 📝", style=discord.ButtonStyle.success, custom_id="candid_btn")
+    @discord.ui.button(label="Postuler 📝", style=discord.ButtonStyle.success, custom_id="candid_btn")
     async def candid_button(self, interaction: discord.Interaction, button: Button):
         await interaction.response.send_modal(CandidatureModal())
 
 
 @bot.event
 async def on_ready():
-    print(f"Connecté en tant que {bot.user}")
-    bot.add_view(PersistentView()) # Garde les boutons actifs après redémarrage
+    print(f"✅ Bot Secrétaire en ligne : {bot.user}")
+    bot.add_view(PersistentView())
 
 @bot.command()
 @commands.has_permissions(administrator=True)
-def setup(ctx):
+async def setup(ctx):
     embed = discord.Embed(
-        title="Secrétariat du Serveur",
-        description="Cliquez sur le bouton correspondant à votre demande.",
-        color=discord.Color.blue()
+        title="🏢 Secrétariat du Serveur",
+        description="Bienvenue ! Utilisez les boutons ci-dessous pour nous contacter ou rejoindre l'équipe.",
+        color=discord.Color.dark_grey()
     )
+    embed.set_footer(text="Système de Ticket Automatisé")
     await ctx.send(embed=embed, view=PersistentView())
 
 bot.run(TOKEN)
